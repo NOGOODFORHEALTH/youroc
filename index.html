@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEXUS | 角色人格塑造终端</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-color: #0a0b1e;
+            --card-bg: rgba(20, 24, 50, 0.7);
+            --primary-color: #00f3ff; /* 霓虹青 */
+            --secondary-color: #bc13fe; /* 霓虹紫 */
+            --text-color: #e0e6ed;
+            --font-main: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            --font-tech: 'Courier New', Courier, monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            background-image:
+                radial-gradient(circle at 10% 20%, rgba(188, 19, 254, 0.1) 0%, transparent 20%),
+                radial-gradient(circle at 90% 80%, rgba(0, 243, 255, 0.1) 0%, transparent 20%);
+            color: var(--text-color);
+            font-family: var(--font-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* 扫描线背景效果 */
+        body::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        .container {
+            width: 90%;
+            max-width: 800px;
+            background: var(--card-bg);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(0, 243, 255, 0.3);
+            border-radius: 12px;
+            padding: 40px;
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* 装饰性边角 */
+        .corner {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border: 2px solid var(--primary-color);
+            transition: all 0.3s ease;
+        }
+        .top-left { top: 0; left: 0; border-right: none; border-bottom: none; }
+        .top-right { top: 0; right: 0; border-left: none; border-bottom: none; }
+        .bottom-left { bottom: 0; left: 0; border-right: none; border-top: none; }
+        .bottom-right { bottom: 0; right: 0; border-left: none; border-top: none; }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding-bottom: 20px;
+        }
+
+        h1 {
+            font-family: var(--font-tech);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            font-size: 1.5rem;
+            color: var(--primary-color);
+            text-shadow: 0 0 10px var(--primary-color);
+        }
+
+        .sub-title {
+            font-size: 0.8rem;
+            opacity: 0.7;
+            font-family: var(--font-tech);
+        }
+
+        /* 问卷部分 */
+        .question-section {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            transition: opacity 0.5s ease;
+        }
+
+        .question-text {
+            font-size: 1.2rem;
+            margin-bottom: 20px;
+            line-height: 1.6;
+        }
+
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 15px;
+        }
+
+        .option-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(0, 243, 255, 0.2);
+            color: var(--text-color);
+            padding: 15px 20px;
+            text-align: left;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-family: var(--font-tech);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .option-btn:hover {
+            background: rgba(0, 243, 255, 0.1);
+            border-color: var(--primary-color);
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.2);
+            padding-left: 25px;
+        }
+
+        .option-btn::before {
+            content: ">";
+            position: absolute;
+            left: -20px;
+            transition: left 0.3s;
+            color: var(--primary-color);
+        }
+        .option-btn:hover::before {
+            left: 8px;
+        }
+
+        /* 结果展示部分 */
+        .result-section {
+            display: none;
+            animation: fadeIn 1s forwards;
+        }
+
+        .loading-bar {
+            width: 0%;
+            height: 2px;
+            background: var(--primary-color);
+            margin: 20px auto;
+            box-shadow: 0 0 10px var(--primary-color);
+            transition: width 1.5s ease-in-out;
+        }
+
+        .result-content {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 30px;
+            align-items: center;
+            opacity: 0; /* Loaded via JS */
+            transition: opacity 1s;
+        }
+
+        .chart-container {
+            flex: 1;
+            min-width: 300px;
+            position: relative;
+        }
+
+        .text-analysis {
+            flex: 1;
+            min-width: 250px;
+        }
+
+        .role-title {
+            font-size: 2rem;
+            color: var(--secondary-color);
+            font-family: var(--font-tech);
+            margin-bottom: 10px;
+            text-shadow: 0 0 10px var(--secondary-color);
+        }
+
+        .role-desc {
+            font-size: 0.95rem;
+            line-height: 1.6;
+            color: #b0b8c4;
+            margin-bottom: 20px;
+            border-left: 2px solid var(--primary-color);
+            padding-left: 15px;
+        }
+
+        .stat-list {
+            list-style: none;
+            font-family: var(--font-tech);
+            font-size: 0.85rem;
+        }
+
+        .stat-list li {
+            margin-bottom: 5px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .reset-btn {
+            margin-top: 30px;
+            width: 100%;
+            padding: 12px;
+            background: transparent;
+            border: 1px solid var(--secondary-color);
+            color: var(--secondary-color);
+            font-family: var(--font-tech);
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: 0.3s;
+        }
+
+        .reset-btn:hover {
+            background: var(--secondary-color);
+            color: #fff;
+            box-shadow: 0 0 20px rgba(188, 19, 254, 0.4);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 响应式调整 */
+        @media (max-width: 600px) {
+            .container { padding: 20px; width: 95%; }
+            .result-content { flex-direction: column; }
+            h1 { font-size: 1.2rem; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="corner top-left"></div>
+    <div class="corner top-right"></div>
+    <div class="corner bottom-left"></div>
+    <div class="corner bottom-right"></div>
+
+    <header>
+        <h1>Nexus Character Forge</h1>
+        <div class="sub-title">系统版本 v2.4 // 正在初始化神经连接...</div>
+    </header>
+
+    <div id="quiz-box" class="question-section">
+        <div class="progress" style="font-family: var(--font-tech); font-size: 0.8rem; color: var(--primary-color); margin-bottom: 10px;">
+            进度: <span id="current-step">1</span> / <span id="total-steps">5</span>
+        </div>
+        <div id="question-text" class="question-text">
+            加载中...
+        </div>
+        <div id="options-container" class="options-grid">
+            </div>
+    </div>
+
+    <div id="result-box" class="result-section">
+        <div style="text-align: center; font-family: var(--font-tech); margin-bottom: 20px;">
+            <span id="status-text">正在分析人格矩阵...</span>
+            <div class="loading-bar" id="loading-bar"></div>
+        </div>
+
+        <div class="result-content" id="final-display">
+            <div class="chart-container">
+                <canvas id="radarChart"></canvas>
+            </div>
+            <div class="text-analysis">
+                <div style="font-family: var(--font-tech); font-size: 0.8rem; color: var(--primary-color);">MATCH FOUND //</div>
+                <h2 class="role-title" id="role-name">未知</h2>
+                <p class="role-desc" id="role-desc">数据不足。</p>
+               
+                <div style="margin-top: 20px;">
+                    <h3 style="font-family: var(--font-tech); font-size: 1rem; color: #fff; margin-bottom: 10px;">维度参数:</h3>
+                    <ul class="stat-list" id="stat-list">
+                        </ul>
+                </div>
+                <button class="reset-btn" onclick="restartQuiz()">重置系统</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 定义6个维度
+    // 0: 武力 (Combat)
+    // 1: 谋略 (Strategy)
+    // 2: 技巧 (Technique)
+    // 3: 社交 (Social)
+    // 4: 意志 (Willpower)
+    // 5: 灵感 (Intuition)
+
+    const stats = [0, 0, 0, 0, 0, 0];
+    const labels = ["武力", "谋略", "技巧", "社交", "意志", "灵感"];
+   
+    // 问题数据库
+    const questions = [
+        {
+            text: "面对一个戒备森严的敌方要塞，你的首选策略是？",
+            options: [
+                { text: "正面突袭，用绝对火力压制。", changes: [5, 0, 0, 0, 2, 0] },
+                { text: "寻找通风管道或系统漏洞潜入。", changes: [0, 2, 5, 0, 0, 1] },
+                { text: "伪装成敌方军官混入其中。", changes: [0, 1, 0, 5, 0, 2] },
+                { text: "制定完美的作战计划指挥队友。", changes: [1, 5, 0, 2, 0, 0] }
+            ]
+        },
+        {
+            text: "在赛博义肢改造手术前，医生询问你最看重的功能：",
+            options: [
+                { text: "极致的反应速度和微操精度。", changes: [1, 0, 5, 0, 0, 1] },
+                { text: "能承受重型打击的护甲与力量。", changes: [5, 0, 0, 0, 3, 0] },
+                { text: "脑机接口的数据处理与骇入能力。", changes: [0, 5, 2, 0, 0, 0] },
+                { text: "能够监测他人情绪的共情模块。", changes: [0, 0, 0, 5, 0, 3] }
+            ]
+        },
+        {
+            text: "任务失败，团队陷入绝境，此时你会：",
+            options: [
+                { text: "断后，哪怕牺牲自己也要让队友撤离。", changes: [3, 0, 0, 2, 5, 0] },
+                { text: "冷静分析局势，寻找唯一的翻盘点。", changes: [0, 5, 0, 0, 2, 0] },
+                { text: "依靠直觉赌一把未经验证的逃生路线。", changes: [1, 0, 0, 0, 1, 5] },
+                { text: "利用外交话术拖延敌人时间。", changes: [0, 2, 0, 5, 0, 0] }
+            ]
+        },
+        {
+            text: "你偶然获得了一块加密的数据芯片，你会：",
+            options: [
+                { text: "立刻尝试暴力破解它。", changes: [2, 0, 3, 0, 0, 0] },
+                { text: "寻找黑市商人进行交易。", changes: [0, 1, 0, 5, 0, 1] },
+                { text: "研究其逻辑结构，慢慢解密。", changes: [0, 5, 2, 0, 1, 0] },
+                { text: "感觉它是个陷阱，直接销毁。", changes: [0, 2, 0, 0, 3, 5] }
+            ]
+        },
+        {
+            text: "在混乱的废土世界，你认为生存的关键是？",
+            options: [
+                { text: "不屈不挠的钢铁意志。", changes: [2, 0, 0, 0, 5, 0] },
+                { text: "谁拳头大谁就有道理。", changes: [5, 0, 1, 0, 0, 0] },
+                { text: "建立广泛的人脉与同盟。", changes: [0, 2, 0, 5, 0, 0] },
+                { text: "顺应环境变化的运气与直觉。", changes: [0, 0, 1, 0, 0, 5] }
+            ]
+        }
+    ];
+
+    let currentQuestionIndex = 0;
+    let myChart = null;
+
+    // 初始化
+    document.addEventListener('DOMContentLoaded', () => {
+        loadQuestion();
+    });
+
+    function loadQuestion() {
+        const q = questions[currentQuestionIndex];
+        document.getElementById('question-text').innerText = q.text;
+        document.getElementById('current-step').innerText = currentQuestionIndex + 1;
+        document.getElementById('total-steps').innerText = questions.length;
+       
+        const container = document.getElementById('options-container');
+        container.innerHTML = ''; // 清空旧选项
+
+        q.options.forEach((opt, index) => {
+            const btn = document.createElement('div');
+            btn.className = 'option-btn';
+            btn.innerText = opt.text;
+            btn.onclick = () => handleAnswer(opt.changes);
+           
+            // 简单的入场动画
+            btn.style.opacity = '0';
+            btn.style.animation = `fadeIn 0.5s forwards ${index * 0.1}s`;
+           
+            container.appendChild(btn);
+        });
+    }
+
+    function handleAnswer(changes) {
+        // 更新属性
+        for (let i = 0; i < 6; i++) {
+            stats[i] += changes[i];
+        }
+
+        currentQuestionIndex++;
+
+        if (currentQuestionIndex < questions.length) {
+            // 下一题
+            loadQuestion();
+        } else {
+            // 完成
+            showResults();
+        }
+    }
+
+    function showResults() {
+        document.getElementById('quiz-box').style.display = 'none';
+        document.getElementById('result-box').style.display = 'block';
+
+        // 模拟加载条
+        setTimeout(() => {
+            document.getElementById('loading-bar').style.width = '100%';
+        }, 100);
+
+        // 模拟计算延迟
+        setTimeout(() => {
+            document.getElementById('status-text').innerText = "分析完成 // GENERATION COMPLETE";
+            document.getElementById('final-display').style.opacity = '1';
+           
+            analyzeArchetype();
+            renderChart();
+            renderStatsList();
+        }, 1600);
+    }
+
+    function analyzeArchetype() {
+        // 找出最高属性
+        const maxVal = Math.max(...stats);
+        const maxIndex = stats.indexOf(maxVal);
+       
+        // 简单的原型逻辑
+        const archetypes = [
+            { name: "毁灭者 (Vanguard)", desc: "你是战场的风暴。比起复杂的计划，你更相信绝对的力量压制。在混乱中，你是破局的利刃。" }, // 武力
+            { name: "策划者 (Mastermind)", desc: "你是阴影中的棋手。每一步都在你的计算之中，敌人往往在未见你之时便已落败。" }, // 谋略
+            { name: "鬼影 (Ghost)", desc: "技术与速度的化身。没有任何防火墙能阻挡你，也没有任何锁能困住你。你无处不在，又无迹可寻。" }, // 技巧
+            { name: "调停者 (Diplomat)", desc: "言语是你的武器，人心是你的战场。你能整合破碎的团队，也能兵不血刃地瓦解敌盟。" }, // 社交
+            { name: "守望者 (Guardian)", desc: "拥有钢铁般的意志。无论遭遇何种绝境，你都是团队最后的防线，永不言弃的精神支柱。" }, // 意志
+            { name: "预言家 (Oracle)", desc: "虽然难以解释，但你总能做出正确的选择。命运似乎总是站在你这边，直觉是你最强的天赋。" }  // 灵感
+        ];
+
+        // 检查是否均衡（如果最高值和最低值差距很小）
+        const minVal = Math.min(...stats);
+        if (maxVal - minVal <= 3) {
+            document.getElementById('role-name').innerText = "浪人 (Ronin)";
+            document.getElementById('role-desc').innerText = "全能的多面手。你没有明显的短板，能够适应任何环境。你是完美的生存者。";
+        } else {
+            document.getElementById('role-name').innerText = archetypes[maxIndex].name;
+            document.getElementById('role-desc').innerText = archetypes[maxIndex].desc;
+        }
+    }
+
+    function renderStatsList() {
+        const list = document.getElementById('stat-list');
+        list.innerHTML = '';
+        stats.forEach((val, idx) => {
+            const li = document.createElement('li');
+            // 计算百分比条
+            const percent = Math.min((val / 20) * 100, 100);
+            li.innerHTML = `
+                <span>${labels[idx]}</span>
+                <span style="color: var(--primary-color)">${val}</span>
+            `;
+            list.appendChild(li);
+        });
+    }
+
+    function renderChart() {
+        const ctx = document.getElementById('radarChart').getContext('2d');
+       
+        // 销毁旧图表（如果重置）
+        if (myChart) myChart.destroy();
+
+        // 配置 Chart.js
+        Chart.defaults.color = '#8892b0';
+        Chart.defaults.font.family = "'Courier New', monospace";
+
+        myChart = new Chart(ctx, {
+            type: 'radar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: '能力评估',
+                    data: stats,
+                    backgroundColor: 'rgba(0, 243, 255, 0.2)',
+                    borderColor: '#00f3ff',
+                    pointBackgroundColor: '#fff',
+                    pointBorderColor: '#fff',
+                    pointHoverBackgroundColor: '#fff',
+                    pointHoverBorderColor: '#bc13fe',
+                    borderWidth: 2,
+                    pointRadius: 3
+                }]
+            },
+            options: {
+                scales: {
+                    r: {
+                        angleLines: {
+                            color: 'rgba(255, 255, 255, 0.1)'
+                        },
+                        grid: {
+                            color: 'rgba(255, 255, 255, 0.1)'
+                        },
+                        pointLabels: {
+                            color: '#00f3ff',
+                            font: {
+                                size: 14
+                            }
+                        },
+                        ticks: {
+                            display: false,
+                            backdropColor: 'transparent'
+                        },
+                        suggestedMin: 0,
+                        suggestedMax: 20 // 假设满分为20左右
+                    }
+                },
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                animation: {
+                    duration: 2000,
+                    easing: 'easeOutQuart'
+                }
+            }
+        });
+    }
+
+    function restartQuiz() {
+        // 重置数据
+        for(let i=0; i<6; i++) stats[i] = 0;
+        currentQuestionIndex = 0;
+       
+        // UI重置
+        document.getElementById('result-box').style.display = 'none';
+        document.getElementById('final-display').style.opacity = '0';
+        document.getElementById('loading-bar').style.width = '0%';
+        document.getElementById('quiz-box').style.display = 'flex';
+       
+        loadQuestion();
+    }
+</script>
+
+</body>
+</html>
